@@ -3,25 +3,27 @@ kind: Kustomization
 bases:
   - ../../base
 images:
-  - name: linuxserver/jackett
-    newTag: v0.24.532-ls259
   - name: linuxserver/sonarr
-    newTag: 4.0.16.2944-ls300
+    newTag: 4.0.20.3014-ls5
   - name: linuxserver/radarr
-    newTag: 6.0.4.10291-ls289
+    newTag: 7.0.3.10918-ls328
   - name: linuxserver/bazarr
-    newTag: v1.5.3-ls329
+    newTag: v1.6.2-ls372
   - name: linuxserver/transmission
-    newTag: 4.0.6-r5-ls322
+    newTag: 4.1.4-r0-ls369
   - name: emby/embyserver
-    newTag: 4.9.4.1
+    newTag: 4.11.0.21-amd64
   - name: linuxserver/prowlarr
-    newTag: 2.3.0.5236-ls134
+    newTag: 3.0.2.5780-ls169
   - name: lscr.io/linuxserver/readarr
     newTag: nightly-0.4.16.2788-ls395
   - name: lscr.io/linuxserver/jellyfin
-    newTag: 10.11.5ubu2404-ls14
+    newTag: 12.4ubu2604-ls59
   - name: lscr.io/linuxserver/kavita
-    newTag: v0.8.8.3-ls94
+    newTag: v0.9.1.4-ls132
   - name: lscr.io/linuxserver/lidarr
-    newTag: 3.1.0.4875-ls15
+    newTag: 3.1.6.5079-ls48
+  - name: ghcr.io/ggml-org/whisper.cpp
+    newTag: main-e6234cd435eb1299ac405916f4083a62ac044b81
+  - name: curlimages/curl
+    newTag: 8.23.0
