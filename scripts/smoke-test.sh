@@ -14,7 +14,9 @@
 #   NAMESPACE          namespace the apps run in (default: htpc)
 #   BASE_URL           ingress URL (default: the Traefik LoadBalancer address)
 #   API_KEY            *arr API key (default: read from the ConfigMap)
-#   CHECK_TIMEOUT      seconds to keep retrying each HTTP check (default: 180)
+#   CHECK_TIMEOUT      total seconds the HTTP checks may spend retrying; once it
+#                      is used up, each remaining check gets one attempt
+#                      (default: 180)
 #   STABILITY_SECONDS  seconds to wait before the stability check (default: 60)
 
 set -o errexit -o nounset -o pipefail
@@ -71,12 +73,13 @@ resolve_api_key() {
   fi
 }
 
-# expect_status <label> <expected status regex> <timeout seconds> <path> [curl args...]
-# Retries until the status matches or the timeout passes.
+# expect_status <label> <expected status regex> <deadline> <path> [curl args...]
+# Retries until the status matches or $SECONDS reaches the deadline. Always
+# makes at least one attempt.
 expect_status() {
-  local label="$1" expected="$2" timeout="$3" path="$4"
+  local label="$1" expected="$2" deadline="$3" path="$4"
   shift 4
-  local deadline=$((SECONDS + timeout)) code
+  local started=$SECONDS code
   while :; do
     code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@" "${BASE_URL}${path}" || true)
     if [[ "$code" =~ ^${expected}$ ]]; then
@@ -84,7 +87,7 @@ expect_status() {
       return 0
     fi
     if [ "$SECONDS" -ge "$deadline" ]; then
-      log "FAIL $label: GET $path -> $code (expected $expected, gave up after ${timeout}s)"
+      log "FAIL $label: GET $path -> $code (expected $expected, gave up after $((SECONDS - started))s)"
       return 1
     fi
     sleep 5
@@ -94,23 +97,26 @@ expect_status() {
 run_http_checks() {
   resolve_base_url
   resolve_api_key
-  log "Checking apps through ${BASE_URL}"
+  log "Checking apps through ${BASE_URL} (retry budget ${CHECK_TIMEOUT}s)"
 
+  # One budget shared by all checks, so a few broken apps can't add up to a
+  # very long run.
+  local deadline=$((SECONDS + CHECK_TIMEOUT))
   local failures=0 entry app path
   for entry in "${ARR_APPS[@]}"; do
     read -r app path <<<"$entry"
-    expect_status "$app" 200 "$CHECK_TIMEOUT" "$path" -H "X-Api-Key: ${API_KEY}" \
+    expect_status "$app" 200 "$deadline" "$path" -H "X-Api-Key: ${API_KEY}" \
       || failures=$((failures + 1))
   done
   # The apps are up by now, so a short timeout is enough.
   for entry in "${ARR_APPS[@]}"; do
     read -r app path <<<"$entry"
-    expect_status "$app (wrong key)" 401 10 "$path" -H "X-Api-Key: wrong-key" \
+    expect_status "$app (wrong key)" 401 $((SECONDS + 10)) "$path" -H "X-Api-Key: wrong-key" \
       || failures=$((failures + 1))
   done
   for entry in "${WEB_APPS[@]}"; do
     read -r app path <<<"$entry"
-    expect_status "$app" '2[0-9][0-9]' "$CHECK_TIMEOUT" "$path" -L \
+    expect_status "$app" '2[0-9][0-9]' "$deadline" "$path" -L \
       || failures=$((failures + 1))
   done
 

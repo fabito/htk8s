@@ -10,6 +10,9 @@ on:
 jobs:
   smoke-test:
     runs-on: ubuntu-latest
+    # Normal runs take about 5 minutes. Step timeouts below fire first so that
+    # "Debug on failure" still runs; this is the backstop.
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,9 +56,11 @@ jobs:
           kubectl wait --for=condition=available deployment --all -n htpc --timeout=300s
 
       - name: Check apps respond through the ingress
+        timeout-minutes: 10
         run: ./scripts/smoke-test.sh http
 
       - name: Check pods are stable
+        timeout-minutes: 3
         run: ./scripts/smoke-test.sh stability
 
       - name: Debug on failure
