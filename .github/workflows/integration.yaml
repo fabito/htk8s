@@ -10,6 +10,9 @@ on:
 jobs:
   smoke-test:
     runs-on: ubuntu-latest
+    # Normal runs take about 5 minutes. Step timeouts below fire first so that
+    # "Debug on failure" still runs; this is the backstop.
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -18,6 +21,19 @@ jobs:
         run: |
           sudo mkdir -p /opt/htpc
           sudo chmod -R 777 /opt/htpc
+
+      # Ubuntu 24.04 ships an AppArmor profile for /usr/bin/transmission-daemon.
+      # It also attaches to the daemon inside the container and denies access to
+      # /config, so Transmission falls back to defaults and rejects the ingress
+      # with 403. See base/transmission/README.md.
+      - name: Remove the host's transmission-daemon AppArmor profile
+        run: |
+          if sudo grep -q '^transmission-daemon ' /sys/kernel/security/apparmor/profiles 2>/dev/null; then
+            echo -n transmission-daemon | sudo tee /sys/kernel/security/apparmor/.remove >/dev/null
+            echo "Removed the transmission-daemon profile"
+          else
+            echo "No transmission-daemon profile loaded"
+          fi
 
       - name: Setup k3s
         uses: fenio/setup-k3s@v2
@@ -52,6 +68,14 @@ jobs:
           echo "Waiting for all deployments in htpc namespace to be ready..."
           kubectl wait --for=condition=available deployment --all -n htpc --timeout=300s
 
+      - name: Check apps respond through the ingress
+        timeout-minutes: 10
+        run: ./scripts/smoke-test.sh http
+
+      - name: Check pods are stable
+        timeout-minutes: 3
+        run: ./scripts/smoke-test.sh stability
+
       - name: Debug on failure
         if: failure()
         run: |
@@ -76,6 +100,30 @@ jobs:
           done
           
           echo ""
+          echo "=== AppArmor denials on the host (kernel log) ==="
+          # ptrace/signal denials from s6 and usermod are routine noise; skip them.
+          sudo dmesg | grep 'apparmor="DENIED"' | grep -v -E 'operation="(ptrace|signal)"' | tail -n 30 || echo "None"
+
+          echo ""
+          echo "=== Shared volume ownership on the host ==="
+          sudo find /opt/htpc -maxdepth 2 -printf '%M %4U:%-4G %p\n' | sort -k3 | head -200
+
+          # Print the start and the end of long logs: startup errors are at the
+          # top, and chatty apps push them out of a plain tail.
+          show_logs() {
+            local out lines
+            out=$(kubectl logs "$@" -n htpc 2>/dev/null) || { echo "No logs available"; return; }
+            lines=$(printf '%s\n' "$out" | wc -l)
+            if [ "$lines" -le 160 ]; then
+              printf '%s\n' "$out"
+            else
+              printf '%s\n' "$out" | head -n 60
+              echo "... ($((lines - 160)) lines skipped) ..."
+              printf '%s\n' "$out" | tail -n 100
+            fi
+          }
+
+          echo ""
           echo "=== Container Logs (all pods) ==="
           for pod in $(kubectl get pods -n htpc -o jsonpath='{.items[*].metadata.name}'); do
             echo "========================================"
@@ -91,10 +139,10 @@ jobs:
             # Get main container logs
             for container in $(kubectl get pod "$pod" -n htpc -o jsonpath='{.spec.containers[*].name}'); do
               echo "--- Container: $container ---"
-              kubectl logs "$pod" -n htpc -c "$container" --tail=100 2>/dev/null || echo "No logs available"
+              show_logs "$pod" -c "$container"
               
               # Also get previous logs if container restarted
               echo "--- Container: $container (previous, if any) ---"
-              kubectl logs "$pod" -n htpc -c "$container" --previous --tail=100 2>/dev/null || echo "No previous logs"
+              show_logs "$pod" -c "$container" --previous
             done
           done
