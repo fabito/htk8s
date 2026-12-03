@@ -88,7 +88,8 @@ jobs:
           
           echo ""
           echo "=== AppArmor denials on the host (kernel log) ==="
-          sudo dmesg | grep 'apparmor="DENIED"' | tail -n 30 || echo "None"
+          # ptrace/signal denials from s6 and usermod are routine noise; skip them.
+          sudo dmesg | grep 'apparmor="DENIED"' | grep -v -E 'operation="(ptrace|signal)"' | tail -n 30 || echo "None"
 
           echo ""
           echo "=== Shared volume ownership on the host ==="
