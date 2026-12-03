@@ -14,9 +14,12 @@
 #   NAMESPACE          namespace the apps run in (default: htpc)
 #   BASE_URL           ingress URL (default: the Traefik LoadBalancer address)
 #   API_KEY            *arr API key (default: read from the ConfigMap)
-#   CHECK_TIMEOUT      total seconds the HTTP checks may spend retrying; once it
-#                      is used up, each remaining check gets one attempt
-#                      (default: 180)
+#   CHECK_TIMEOUT      total seconds the HTTP checks may spend waiting for apps
+#                      that are still starting (no connection, 502, 503, 504);
+#                      once it is used up, each remaining check gets one
+#                      attempt (default: 180)
+#   CONFIRM_SECONDS    how long any other wrong status (401, 403, 404, 500,
+#                      ...) must persist before the check fails (default: 15)
 #   STABILITY_SECONDS  seconds to wait before the stability check (default: 60)
 
 set -o errexit -o nounset -o pipefail
@@ -24,6 +27,10 @@ set -o errexit -o nounset -o pipefail
 NAMESPACE="${NAMESPACE:-htpc}"
 CHECK_TIMEOUT="${CHECK_TIMEOUT:-180}"
 STABILITY_SECONDS="${STABILITY_SECONDS:-60}"
+CONFIRM_SECONDS="${CONFIRM_SECONDS:-15}"
+
+# Statuses that mean "not up yet": no connection, or Traefik can't reach the app.
+STARTING_STATUSES='000|502|503|504'
 
 # "<app> <path>": API endpoints that need the shared API key.
 ARR_APPS=(
@@ -73,19 +80,26 @@ resolve_api_key() {
 }
 
 # expect_status <label> <expected status regex> <deadline> <path> [curl args...]
-# Retries until the status matches or $SECONDS reaches the deadline. Always
-# makes at least one attempt.
+# Always makes at least one attempt. While the app is still starting, retries
+# until $SECONDS reaches the deadline; any other wrong status fails once it has
+# persisted for CONFIRM_SECONDS.
 expect_status() {
   local label="$1" expected="$2" deadline="$3" path="$4"
   shift 4
-  local started=$SECONDS code
+  local started=$SECONDS wrong_since="" code
   while :; do
     code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@" "${BASE_URL}${path}" || true)
     if [[ "$code" =~ ^${expected}$ ]]; then
       log "PASS $label: GET $path -> $code"
       return 0
     fi
-    if [ "$SECONDS" -ge "$deadline" ]; then
+    if [[ "$code" =~ ^(${STARTING_STATUSES})$ ]]; then
+      wrong_since=""
+    elif [ -z "$wrong_since" ]; then
+      wrong_since=$SECONDS
+    fi
+    if [ "$SECONDS" -ge "$deadline" ] \
+      || { [ -n "$wrong_since" ] && [ $((SECONDS - wrong_since)) -ge "$CONFIRM_SECONDS" ]; }; then
       log "FAIL $label: GET $path -> $code (expected $expected, gave up after $((SECONDS - started))s)"
       return 1
     fi

@@ -22,6 +22,19 @@ jobs:
           sudo mkdir -p /opt/htpc
           sudo chmod -R 777 /opt/htpc
 
+      # Ubuntu 24.04 ships an AppArmor profile for /usr/bin/transmission-daemon.
+      # It also attaches to the daemon inside the container and denies access to
+      # /config, so Transmission falls back to defaults and rejects the ingress
+      # with 403. See base/transmission/README.md.
+      - name: Remove the host's transmission-daemon AppArmor profile
+        run: |
+          if sudo grep -q '^transmission-daemon ' /sys/kernel/security/apparmor/profiles 2>/dev/null; then
+            echo -n transmission-daemon | sudo tee /sys/kernel/security/apparmor/.remove >/dev/null
+            echo "Removed the transmission-daemon profile"
+          else
+            echo "No transmission-daemon profile loaded"
+          fi
+
       - name: Setup k3s
         uses: fenio/setup-k3s@v2
         with:

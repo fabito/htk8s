@@ -127,3 +127,22 @@ For settings that require an offline file edit:
 5. Restore the replica count, wait for rollout completion, and verify via RPC. Environment-managed settings such as `PEERPORT` take precedence at startup.
 
 To recover, stop the daemon again before restoring the backup. Do not restore an older settings file over a running daemon.
+
+## Ubuntu 24.04+ hosts: AppArmor blocks `/config`
+
+Newer Ubuntu releases ship an AppArmor profile for `/usr/bin/transmission-daemon`. It also attaches to the daemon inside the container and only allows the usual host paths, so Transmission cannot use `/config`. Symptoms:
+
+- The Web UI returns **403** through the ingress, because Transmission fell back to its default settings, which only allow `127.0.0.1`.
+- The logs show `Couldn't read '/config/settings.json': Permission denied` even though the files are owned by UID 1000.
+- `sudo dmesg | grep transmission-daemon` shows `apparmor="DENIED" ... profile="transmission-daemon" name="/config/..."`.
+
+Disable the profile on the node, then restart the pod:
+
+```sh
+f=$(sudo grep -l 'profile transmission-daemon' /etc/apparmor.d/* | head -n 1)
+sudo ln -s "$f" /etc/apparmor.d/disable/   # stays disabled after a reboot
+sudo apparmor_parser -R "$f"               # unload it now
+kubectl rollout restart deployment/transmission -n htpc
+```
+
+This only removes confinement from `transmission-daemon` processes; it doesn't affect other apps. The integration test removes the profile on the CI runner the same way.
