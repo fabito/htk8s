@@ -87,6 +87,25 @@ jobs:
           done
           
           echo ""
+          echo "=== Shared volume ownership on the host ==="
+          sudo find /opt/htpc -maxdepth 2 -printf '%M %4U:%-4G %p\n' | sort -k3 | head -200
+
+          # Print the start and the end of long logs: startup errors are at the
+          # top, and chatty apps push them out of a plain tail.
+          show_logs() {
+            local out lines
+            out=$(kubectl logs "$@" -n htpc 2>/dev/null) || { echo "No logs available"; return; }
+            lines=$(printf '%s\n' "$out" | wc -l)
+            if [ "$lines" -le 160 ]; then
+              printf '%s\n' "$out"
+            else
+              printf '%s\n' "$out" | head -n 60
+              echo "... ($((lines - 160)) lines skipped) ..."
+              printf '%s\n' "$out" | tail -n 100
+            fi
+          }
+
+          echo ""
           echo "=== Container Logs (all pods) ==="
           for pod in $(kubectl get pods -n htpc -o jsonpath='{.items[*].metadata.name}'); do
             echo "========================================"
@@ -102,10 +121,10 @@ jobs:
             # Get main container logs
             for container in $(kubectl get pod "$pod" -n htpc -o jsonpath='{.spec.containers[*].name}'); do
               echo "--- Container: $container ---"
-              kubectl logs "$pod" -n htpc -c "$container" --tail=100 2>/dev/null || echo "No logs available"
+              show_logs "$pod" -c "$container"
               
               # Also get previous logs if container restarted
               echo "--- Container: $container (previous, if any) ---"
-              kubectl logs "$pod" -n htpc -c "$container" --previous --tail=100 2>/dev/null || echo "No previous logs"
+              show_logs "$pod" -c "$container" --previous
             done
           done

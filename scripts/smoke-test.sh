@@ -40,7 +40,6 @@ WEB_APPS=(
   "kavita /kavita/api/health"
   "transmission /transmission/web/"
   "jellyfin /health"
-  "whisper-cpp /whisper/health"
 )
 
 log() { echo "$(date +%H:%M:%S) $*"; }
