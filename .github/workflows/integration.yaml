@@ -52,6 +52,12 @@ jobs:
           echo "Waiting for all deployments in htpc namespace to be ready..."
           kubectl wait --for=condition=available deployment --all -n htpc --timeout=300s
 
+      - name: Check apps respond through the ingress
+        run: ./scripts/smoke-test.sh http
+
+      - name: Check pods are stable
+        run: ./scripts/smoke-test.sh stability
+
       - name: Debug on failure
         if: failure()
         run: |
