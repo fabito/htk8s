@@ -87,6 +87,10 @@ jobs:
           done
           
           echo ""
+          echo "=== AppArmor denials on the host (kernel log) ==="
+          sudo dmesg | grep 'apparmor="DENIED"' | tail -n 30 || echo "None"
+
+          echo ""
           echo "=== Shared volume ownership on the host ==="
           sudo find /opt/htpc -maxdepth 2 -printf '%M %4U:%-4G %p\n' | sort -k3 | head -200
 
