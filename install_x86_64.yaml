@@ -213,7 +213,7 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
-        image: linuxserver/bazarr:v1.6.2-ls372
+        image: linuxserver/bazarr:v1.6.3-ls377
         name: bazarr
         ports:
         - containerPort: 6767
@@ -280,7 +280,7 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
-        image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls59
+        image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls64
         name: jellyfin
         ports:
         - containerPort: 8096
@@ -340,7 +340,7 @@ spec:
           value: "1000"
         - name: TZ
           value: Pacific/Auckland
-        image: lscr.io/linuxserver/kavita:v0.9.1.4-ls132
+        image: lscr.io/linuxserver/kavita:v0.9.1.4-ls136
         name: kavita
         ports:
         - containerPort: 5000
@@ -444,7 +444,7 @@ spec:
           value: enabled
         - name: LIDARR__AUTH__APIKEY
           value: htk8s-api-key-secure
-        image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls48
+        image: lscr.io/linuxserver/lidarr:3.1.6.5079-ls53
         livenessProbe:
           exec:
             command:
@@ -525,7 +525,7 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
-        image: linuxserver/prowlarr:3.0.2.5780-ls169
+        image: linuxserver/prowlarr:3.1.0.5799-ls173
         livenessProbe:
           exec:
             command:
@@ -616,7 +616,7 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
-        image: linuxserver/radarr:7.0.3.10918-ls328
+        image: linuxserver/radarr:7.0.3.10918-ls331
         livenessProbe:
           exec:
             command:
@@ -822,7 +822,7 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
-        image: linuxserver/sonarr:4.0.20.3014-ls5
+        image: linuxserver/sonarr:4.0.20.3014-ls9
         livenessProbe:
           exec:
             command:
@@ -925,7 +925,7 @@ spec:
           value: ""
         - name: HOST_WHITELIST
           value: ""
-        image: linuxserver/transmission:4.1.4-r0-ls369
+        image: linuxserver/transmission:4.1.5-r0-ls376
         name: transmission
         ports:
         - containerPort: 9091
@@ -1067,7 +1067,7 @@ spec:
         env:
         - name: WHISPER_MODEL
           value: tiny
-        image: curlimages/curl:8.23.0
+        image: curlimages/curl:8.24.0
         name: download-model
         securityContext:
           runAsGroup: 1000
