@@ -50,6 +50,8 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
+        - name: MEDIA_LINKS
+          value: "/downloads=downloads /movies=media/movies"
         image: linuxserver/radarr
         name: radarr
         ports:
@@ -71,13 +73,18 @@ spec:
             - curl "http://localhost:7878/radarr/api/system/status?ApiKey=$(sed -ne '/ApiKey/{s/.*<ApiKey>\(.*\)<\/ApiKey>.*/\1/p;q;}' </config/config.xml)"
           initialDelaySeconds: 30
           periodSeconds: 10
-        volumeMounts: 
-        - mountPath: /config 
+        volumeMounts:
+        - mountPath: /config
           name: htpc-home
           subPath: radarr
-        - mountPath: /movies 
+        # Downloads and the library share this one mount so imports can be
+        # hardlinked instead of copied. See base/media-links.
+        - mountPath: /data
           name: htpc-home
-          subPath: media/movies
-        - mountPath: /downloads 
-          name: htpc-home
-          subPath: downloads
+        - mountPath: /custom-cont-init.d
+          name: media-links
+      volumes:
+      - name: media-links
+        configMap:
+          name: media-links
+          defaultMode: 0755
