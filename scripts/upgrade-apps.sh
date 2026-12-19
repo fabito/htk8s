@@ -38,7 +38,7 @@ channel_tag() {
 #   4.1.4-r0-ls369 -> ^[0-9]+(\.[0-9]+)*-r[0-9]+(\.[0-9]+)*-ls[0-9]+(\.[0-9]+)*$
 # This keeps 4.1.5-r0-ls376 and drops siblings such as 4.1.5 or version-4.1.5-r0.
 tag_pattern() {
-    printf '^%s$' "$(printf '%s' "$1" | sed -E 's/[0-9]+(\.[0-9]+)*/#/g; s/[.+]/\\&/g; s/#/[0-9]+(\\.[0-9]+)*/g')"
+    printf '^%s$' "$(printf '%s' "$1" | sed -E 's/[0-9]+(\.[0-9]+)*/#/g; s/\./\\./g; s/#/[0-9]+(\\.[0-9]+)*/g')"
 }
 
 # The latest stable tag is the tag shaped like the pinned one that points at the same image
