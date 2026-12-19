@@ -58,6 +58,8 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
+        - name: MEDIA_LINKS
+          value: "/downloads=downloads /books=media/books/books /audiobooks=media/books/audiobooks /comics=media/books/comics"
         - name: TZ
           value: Pacific/Auckland
         ports:
@@ -82,15 +84,14 @@ spec:
         - mountPath: /config
           name: htpc-home
           subPath: readarr
-        - mountPath: /books
+        # Downloads and the library share this one mount so imports can be
+        # hardlinked instead of copied. See base/media-links.
+        - mountPath: /data
           name: htpc-home
-          subPath: media/books/books
-        - mountPath: /audiobooks
-          name: htpc-home
-          subPath: media/books/audiobooks
-        - mountPath: /comics
-          name: htpc-home
-          subPath: media/books/comics
-        - mountPath: /downloads
-          name: htpc-home
-          subPath: downloads
+        - mountPath: /custom-cont-init.d
+          name: media-links
+      volumes:
+      - name: media-links
+        configMap:
+          name: media-links
+          defaultMode: 0755

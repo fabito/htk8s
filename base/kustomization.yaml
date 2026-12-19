@@ -19,6 +19,7 @@ resources:
 - kavita
 - lidarr
 - whisper-cpp
+- media-links
 
 patchesStrategicMerge:
 - volumes_patch.yaml

@@ -38,6 +38,8 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
+        - name: MEDIA_LINKS
+          value: "/downloads=downloads /music=media/music"
         - name: LIDARR__SERVER__URLBASE
           value: /lidarr
         - name: LIDARR__AUTH__METHOD
@@ -67,13 +69,18 @@ spec:
             - curl "http://localhost:8686/lidarr/api/v1/system/status?ApiKey=$LIDARR__AUTH__APIKEY"
           initialDelaySeconds: 30
           periodSeconds: 10
-        volumeMounts: 
-        - mountPath: /config 
+        volumeMounts:
+        - mountPath: /config
           name: htpc-home
           subPath: lidarr
-        - mountPath: /music 
+        # Downloads and the library share this one mount so imports can be
+        # hardlinked instead of copied. See base/media-links.
+        - mountPath: /data
           name: htpc-home
-          subPath: media/music
-        - mountPath: /downloads 
-          name: htpc-home
-          subPath: downloads
+        - mountPath: /custom-cont-init.d
+          name: media-links
+      volumes:
+      - name: media-links
+        configMap:
+          name: media-links
+          defaultMode: 0755

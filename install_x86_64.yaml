@@ -7,6 +7,45 @@ metadata:
   name: htpc
 ---
 apiVersion: v1
+data:
+  link-media-paths.sh: |
+    #!/bin/bash
+    # Radarr, Sonarr, Lidarr and Readarr can hardlink a finished download into the
+    # library only when both paths are on the same mount. Otherwise they copy it,
+    # and every download takes twice the space while it seeds.
+    #
+    # These apps mount /opt/htpc once, at /data. This script points the paths
+    # they already use (/downloads, /movies, ...) into /data, so their settings
+    # don't change. MEDIA_LINKS lists the paths as "/path=dir-under-data".
+    #
+    # The linuxserver images run it as root before the app starts:
+    # https://docs.linuxserver.io/general/container-customization/#custom-scripts
+    set -u
+    status=0
+    for link in ${MEDIA_LINKS:-}; do
+      path=${link%%=*}
+      target=/data/${link#*=}
+      if [ ! -d "$target" ]; then
+        mkdir -p "$target" && chown "${PUID:-1000}:${PGID:-1000}" "$target"
+      fi
+      [ -L "$path" ] || rmdir "$path" 2>/dev/null
+      ln -sfn "$target" "$path"
+      if [ "$(readlink "$path")" = "$target" ]; then
+        echo "[media-links] $path -> $target"
+      else
+        echo "[media-links] ERROR: could not link $path to $target"
+        status=1
+      fi
+    done
+    exit "$status"
+kind: ConfigMap
+metadata:
+  labels:
+    app: htpc
+  name: media-links-7d8b9tt922
+  namespace: htpc
+---
+apiVersion: v1
 kind: Service
 metadata:
   labels:
@@ -436,6 +475,8 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
+        - name: MEDIA_LINKS
+          value: /downloads=downloads /music=media/music
         - name: LIDARR__SERVER__URLBASE
           value: /lidarr
         - name: LIDARR__AUTH__METHOD
@@ -469,12 +510,10 @@ spec:
         - mountPath: /config
           name: htpc-home
           subPath: lidarr
-        - mountPath: /music
+        - mountPath: /data
           name: htpc-home
-          subPath: media/music
-        - mountPath: /downloads
-          name: htpc-home
-          subPath: downloads
+        - mountPath: /custom-cont-init.d
+          name: media-links
       initContainers:
       - command:
         - sh
@@ -496,6 +535,10 @@ spec:
           path: /opt/htpc
           type: DirectoryOrCreate
         name: htpc-home
+      - configMap:
+          defaultMode: 493
+          name: media-links-7d8b9tt922
+        name: media-links
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -616,6 +659,8 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
+        - name: MEDIA_LINKS
+          value: /downloads=downloads /movies=media/movies
         image: linuxserver/radarr:7.0.3.10918-ls331
         livenessProbe:
           exec:
@@ -641,12 +686,10 @@ spec:
         - mountPath: /config
           name: htpc-home
           subPath: radarr
-        - mountPath: /movies
+        - mountPath: /data
           name: htpc-home
-          subPath: media/movies
-        - mountPath: /downloads
-          name: htpc-home
-          subPath: downloads
+        - mountPath: /custom-cont-init.d
+          name: media-links
       initContainers:
       - command:
         - sh
@@ -682,6 +725,10 @@ spec:
           path: /opt/htpc
           type: DirectoryOrCreate
         name: htpc-home
+      - configMap:
+          defaultMode: 493
+          name: media-links-7d8b9tt922
+        name: media-links
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -709,6 +756,8 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
+        - name: MEDIA_LINKS
+          value: /downloads=downloads /books=media/books/books /audiobooks=media/books/audiobooks /comics=media/books/comics
         - name: TZ
           value: Pacific/Auckland
         image: lscr.io/linuxserver/readarr:nightly-0.4.16.2788-ls395
@@ -735,18 +784,10 @@ spec:
         - mountPath: /config
           name: htpc-home
           subPath: readarr
-        - mountPath: /books
+        - mountPath: /data
           name: htpc-home
-          subPath: media/books/books
-        - mountPath: /audiobooks
-          name: htpc-home
-          subPath: media/books/audiobooks
-        - mountPath: /comics
-          name: htpc-home
-          subPath: media/books/comics
-        - mountPath: /downloads
-          name: htpc-home
-          subPath: downloads
+        - mountPath: /custom-cont-init.d
+          name: media-links
       initContainers:
       - command:
         - sh
@@ -793,6 +834,10 @@ spec:
           path: /opt/htpc
           type: DirectoryOrCreate
         name: htpc-home
+      - configMap:
+          defaultMode: 493
+          name: media-links-7d8b9tt922
+        name: media-links
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -822,6 +867,8 @@ spec:
           value: "1000"
         - name: PGID
           value: "1000"
+        - name: MEDIA_LINKS
+          value: /downloads=downloads /tv=media/tv
         image: linuxserver/sonarr:4.0.20.3014-ls9
         livenessProbe:
           exec:
@@ -847,12 +894,10 @@ spec:
         - mountPath: /config
           name: htpc-home
           subPath: sonarr
-        - mountPath: /tv
+        - mountPath: /data
           name: htpc-home
-          subPath: media/tv
-        - mountPath: /downloads
-          name: htpc-home
-          subPath: downloads
+        - mountPath: /custom-cont-init.d
+          name: media-links
       initContainers:
       - command:
         - sh
@@ -888,6 +933,10 @@ spec:
           path: /opt/htpc
           type: DirectoryOrCreate
         name: htpc-home
+      - configMap:
+          defaultMode: 493
+          name: media-links-7d8b9tt922
+        name: media-links
 ---
 apiVersion: apps/v1
 kind: Deployment
