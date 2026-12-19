@@ -6,45 +6,83 @@
 set -euo pipefail
 
 KUSTOMIZATION_FILE="overlays/x86/kustomization.yaml"
+# Images kept at their pinned tag and never upgraded automatically.
+SKIPPED_IMAGES=("emby/embyserver")
 UPDATED_APPS_COUNT=0
 COMMIT_MESSAGE_BODY=""
 
-# Pre-fetch linuxserver.io API data to avoid multiple calls
-LSIO_API_DATA=$(curl -s "https://api.linuxserver.io/api/v1/images?include_config=false&include_deprecated=false")
+DOCKER_HUB_API="https://hub.docker.com/v2/repositories"
+MAX_TAG_PAGES=10
 
-# Function to get the latest tag for a Docker image
+# Docker Hub repository for an image name: lscr.io/linuxserver/jellyfin -> linuxserver/jellyfin.
+# Fails for other registries (ghcr.io, quay.io, ...), which are not supported.
+docker_hub_repo() {
+    local image_name=${1#lscr.io/}
+    image_name=${image_name#docker.io/}
+    [[ "$image_name" =~ ^[^/.]+/[^/]+$ ]] || return 1
+    echo "$image_name"
+}
+
+# The floating tag that tracks the same release channel as the pinned tag:
+#   4.1.4-r0-ls369            -> latest
+#   nightly-0.4.16.2788-ls395 -> nightly
+#   4.11.0.21-amd64           -> latest-amd64
+channel_tag() {
+    local tag=$1 channel=latest suffix=""
+    [[ "$tag" =~ ^([a-z]+)-[v0-9] ]] && channel=${BASH_REMATCH[1]}
+    [[ "$tag" =~ -(amd64|arm64v8|arm32v7)$ ]] && suffix="-${BASH_REMATCH[1]}"
+    echo "${channel}${suffix}"
+}
+
+# A regex matching tags shaped like the pinned one, with every version number generalised:
+#   4.1.4-r0-ls369 -> ^[0-9]+(\.[0-9]+)*-r[0-9]+(\.[0-9]+)*-ls[0-9]+(\.[0-9]+)*$
+# This keeps 4.1.5-r0-ls376 and drops siblings such as 4.1.5 or version-4.1.5-r0.
+tag_pattern() {
+    printf '^%s$' "$(printf '%s' "$1" | sed -E 's/[0-9]+(\.[0-9]+)*/#/g; s/\./\\./g; s/#/[0-9]+(\\.[0-9]+)*/g')"
+}
+
+# The latest stable tag is the tag shaped like the pinned one that points at the same image
+# as the channel tag (usually `latest`). Publishers move `latest` only on stable releases, so
+# this skips betas and nightlies even when their tag names look like plain version numbers.
 get_latest_tag() {
-    local image_name=$1
-    local current_tag=$2
-    local tags_url
-    local latest_tag
+    local image_name=$1 current_tag=$2
+    local repo channel pattern digest url response candidates latest_tag=""
 
     echo "Fetching tags for $image_name..." >&2
 
-    if [[ "$image_name" == "lscr.io/linuxserver/"* ]] || [[ "$image_name" == "linuxserver/"* ]]; then
-        local repo_name
-        if [[ "$image_name" == "lscr.io/"* ]]; then
-            repo_name=$(echo "$image_name" | cut -d'/' -f3)
-        else
-            repo_name=$(echo "$image_name" | cut -d'/' -f2)
-        fi
-        # Use pre-fetched data and parse with jq for the specific repo
-        latest_tag=$(echo "$LSIO_API_DATA" | jq -r --arg repo "$repo_name" '.data.repositories.linuxserver[] | select(.name == $repo) | .version')
-    elif [[ "$image_name" == */* ]]; then
-        local namespace
-        local repository
-        namespace=$(echo "$image_name" | cut -d'/' -f1)
-        repository=$(echo "$image_name" | cut -d'/' -f2)
-        tags_url="https://hub.docker.com/v2/repositories/${namespace}/${repository}/tags/?page_size=100"
-        # Filter for stable, non-ARM, version-like tags (excludes cosign .sig/.att/.sbom artifact tags)
-        latest_tag=$(curl -s -L "$tags_url" | jq -r '.results[].name' | grep -E '^[0-9]+(\.[0-9]+)*(-[A-Za-z0-9.]+)?$' | grep -v 'latest\|nightly\|testing\|dev\|beta\|version-\|arm' | sort -V | tail -n 1)
-    else
-        echo "Unsupported image name format: $image_name" >&2
-        return 1
+    if ! repo=$(docker_hub_repo "$image_name"); then
+        echo "Unsupported registry for $image_name. Keeping current tag: $current_tag" >&2
+        echo "$current_tag"
+        return
     fi
 
-    if [[ -z "$latest_tag" ]] || [[ "$latest_tag" == "null" ]]; then
-        echo "Could not find a new stable tag for $image_name. Keeping current tag: $current_tag" >&2
+    channel=$(channel_tag "$current_tag")
+    pattern=$(tag_pattern "$current_tag")
+    digest=$(curl -fsSL "$DOCKER_HUB_API/$repo/tags/$channel" | jq -r '.digest // empty' || true)
+    if [[ -z "$digest" ]]; then
+        echo "No '$channel' tag found for $image_name. Keeping current tag: $current_tag" >&2
+        echo "$current_tag"
+        return
+    fi
+
+    url="$DOCKER_HUB_API/$repo/tags/?page_size=100&ordering=last_updated"
+    for ((page = 1; page <= MAX_TAG_PAGES; page++)); do
+        response=$(curl -fsSL "$url" || true)
+        candidates=$(jq -r --arg digest "$digest" --arg pattern "$pattern" \
+            '.results[]? | select(.digest == $digest and (.name | test($pattern))) | .name' <<<"$response" || true)
+        if [[ -n "$candidates" ]]; then
+            latest_tag=$(sort -V <<<"$candidates" | tail -n 1)
+            break
+        fi
+        url=$(jq -r '.next // empty' <<<"$response" || true)
+        [[ -n "$url" ]] || break
+    done
+
+    if [[ -z "$latest_tag" ]]; then
+        echo "No tag shaped like $current_tag matches '$channel' for $image_name. Keeping current tag" >&2
+        echo "$current_tag"
+    elif [[ "$(printf '%s\n%s\n' "$current_tag" "$latest_tag" | sort -V | tail -n 1)" != "$latest_tag" ]]; then
+        echo "Stable tag $latest_tag is older than $current_tag for $image_name. Keeping current tag" >&2
         echo "$current_tag"
     else
         echo "$latest_tag"
@@ -60,6 +98,11 @@ image_count=$(yq e '.images | length' "$TMP_KUSTOMIZATION_FILE")
 for i in $(seq 0 $((image_count - 1))); do
     name=$(yq e ".images[$i].name" "$TMP_KUSTOMIZATION_FILE")
     current_tag=$(yq e ".images[$i].newTag" "$TMP_KUSTOMIZATION_FILE")
+
+    if [[ " ${SKIPPED_IMAGES[*]} " == *" $name "* ]]; then
+        echo "Skipping $name (pinned at $current_tag)" >&2
+        continue
+    fi
 
     echo "Processing image: $name with current tag: $current_tag" >&2
     latest_tag=$(get_latest_tag "$name" "$current_tag")
