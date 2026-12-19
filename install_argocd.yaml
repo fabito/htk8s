@@ -10575,7 +10575,7 @@ spec:
     targetRevision: master
   syncPolicy:
     automated:
-      prune: false
+      prune: true
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
