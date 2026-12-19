@@ -104,6 +104,10 @@ Each module except for Jellyfin is configured to respond on a custom basepath (c
 
 See [Configuring Transmission on k3s](base/transmission/README.md) for peer-port forwarding, persistent settings, per-torrent seeding policies and bandwidth tuning.
 
+### k3s node IP
+
+If the machine gets its address from DHCP or has more than one network interface, see [Pin the k3s node IP](docs/k3s-node-ip.md). Otherwise an address change can make Argo CD silently stop syncing.
+
 ## How it works (WIP)
 
 It uses [LinuxServers](https://www.linuxserver.io/our-images/) images.
