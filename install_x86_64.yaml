@@ -1067,7 +1067,7 @@ spec:
         env:
         - name: WHISPER_MODEL
           value: tiny
-        image: curlimages/curl:8.23.0
+        image: curlimages/curl:8.24.0
         name: download-model
         securityContext:
           runAsGroup: 1000

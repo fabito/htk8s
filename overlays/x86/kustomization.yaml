@@ -12,7 +12,7 @@ images:
   - name: linuxserver/transmission
     newTag: 4.1.4-r0-ls369
   - name: emby/embyserver
-    newTag: 4.11.0.21-amd64
+    newTag: 4.11.0.27-amd64
   - name: linuxserver/prowlarr
     newTag: 3.0.2.5780-ls169
   - name: lscr.io/linuxserver/readarr
@@ -26,4 +26,4 @@ images:
   - name: ghcr.io/ggml-org/whisper.cpp
     newTag: main-e6234cd435eb1299ac405916f4083a62ac044b81
   - name: curlimages/curl
-    newTag: 8.23.0
+    newTag: 8.24.0
