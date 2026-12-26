@@ -4,11 +4,11 @@ This document provides instructions for AI coding agents on how to work with thi
 
 ### Project Structure
 
-This project uses `kustomize` to manage Kubernetes manifests. The core manifests are located in the `base` directory, and environment-specific configurations (overlays) are in the `overlays` directory.
+This project uses `kustomize` to manage Kubernetes manifests. Nothing rendered is committed: `kubectl apply -k` and Argo CD build the kustomize directories directly.
 
 - `base/`: Contains the base Kubernetes manifests for each application.
-- `overlays/`: Contains kustomize overlays for different environments (e.g., `x86`, `armhf`).
-- `install_*.yaml`: These are the final, generated Kubernetes manifest files. **DO NOT EDIT THESE FILES DIRECTLY.**
+- `overlays/`: Contains kustomize overlays for different environments (e.g., `x86`, `armhf`). Image tags are pinned here.
+- `argocd/`: Contains the Argo CD install and the `Application` resources. Argo CD deploys `overlays/x86` and `argocd` from `master`, so a merge to `master` is a deployment.
 
 ### Making Changes
 
@@ -17,15 +17,9 @@ This project uses `kustomize` to manage Kubernetes manifests. The core manifests
     -   Adding a `kustomization.yaml` to the new application directory.
     -   Adding the new application to the `base/kustomization.yaml`.
 
-2.  **Regenerate the Install Manifests**: After you have made your changes to the base manifests, you **MUST** run the following script to regenerate the final install manifests:
+2.  **Check the Rendered Output**: Build every overlay your change affects and read the result:
 
     ```bash
-    ./update-manifests.sh
+    kubectl kustomize overlays/x86
+    kubectl kustomize overlays/armhf
     ```
-
-    This script will update the `install_*.yaml` files in the root of the repository.
-
-### Important Notes
-
--   **Never edit the `install_*.yaml` files directly.** These files are auto-generated, and your changes will be overwritten the next time the `update-manifests.sh` script is run.
--   Always run `./update-manifests.sh` after making changes to the `base` or `overlays` directories.
