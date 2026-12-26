@@ -1,0 +1,57 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    run: seerr
+  name: seerr
+spec:
+  replicas: 1
+  # Never run two pods against the same SQLite database during an update.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      run: seerr
+  template:
+    metadata:
+      labels:
+        run: seerr
+    spec:
+      securityContext:
+        fsGroup: 1000
+      initContainers:
+      - name: chown
+        image: busybox
+        command: ["sh", "-c", "chown -R 1000:1000 /app/config"]
+        volumeMounts:
+        - mountPath: /app/config
+          name: htpc-home
+          subPath: seerr
+      containers:
+      - env:
+        - name: TZ
+          value: Pacific/Auckland
+        image: seerr/seerr
+        name: seerr
+        ports:
+        - containerPort: 5055
+          name: webui
+        livenessProbe:
+          httpGet:
+            path: /api/v1/settings/public
+            port: 5055
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 3
+        readinessProbe:
+          httpGet:
+            path: /api/v1/settings/public
+            port: 5055
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 3
+        volumeMounts:
+        - mountPath: /app/config
+          name: htpc-home
+          subPath: seerr
