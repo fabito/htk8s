@@ -21,10 +21,6 @@ jobs:
         id: upgrade
         run: make upgrade-apps
 
-      - name: Update manifests
-        if: steps.upgrade.outputs.apps_updated == 'true'
-        run: make manifests
-
       - name: Create Pull Request
         if: steps.upgrade.outputs.apps_updated == 'true'
         uses: peter-evans/create-pull-request@v7
