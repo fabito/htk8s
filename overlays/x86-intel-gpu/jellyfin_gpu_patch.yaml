@@ -1,0 +1,15 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jellyfin
+spec:
+  strategy:
+    # The plugin advertises one GPU, so a rolling update would wait forever for the old pod to release it.
+    type: Recreate
+  template:
+    spec:
+      containers:
+      - name: jellyfin
+        resources:
+          limits:
+            gpu.intel.com/i915: "1"

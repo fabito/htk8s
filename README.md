@@ -46,7 +46,7 @@ kubectl apply -k "https://github.com/fabito/htk8s//argocd?ref=master"
 
 On a new cluster, run this command twice. The first run ends with `no matches for kind "Application"`, because the cluster doesn't have the Argo CD resource types yet.
 
-This will install [Argo CD](https://github.com/argoproj/argo-cd) along with the [htpc application](argocd/application.yaml). Then it will monitor this repo for changes and apply them to the cluster accordingly (more specifically the `overlays/x86`overlay).
+This will install [Argo CD](https://github.com/argoproj/argo-cd) along with the [htpc application](argocd/application.yaml). Then it will monitor this repo for changes and apply them to the cluster accordingly (more specifically the `overlays/x86-intel-gpu` overlay). That overlay needs an Intel GPU. Without one, the Jellyfin pod stays `Pending`, so point the `htpc` Application at `overlays/x86` instead.
 
 You can access the ArgoCD UI at: https://localhost/argocd.
 
