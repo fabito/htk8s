@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://github.com/fabito/htk8s.git
     targetRevision: master
-    path: overlays/x86
+    path: overlays/x86-intel-gpu
 
   destination:
     server: https://kubernetes.default.svc

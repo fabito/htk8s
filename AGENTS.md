@@ -7,8 +7,8 @@ This document provides instructions for AI coding agents on how to work with thi
 This project uses `kustomize` to manage Kubernetes manifests. Nothing rendered is committed: `kubectl apply -k` and Argo CD build the kustomize directories directly.
 
 - `base/`: Contains the base Kubernetes manifests for each application.
-- `overlays/`: Contains kustomize overlays for different environments (e.g., `x86`, `armhf`). Image tags are pinned here.
-- `argocd/`: Contains the Argo CD install and the `Application` resources. Argo CD deploys `overlays/x86` and `argocd` from `master`, so a merge to `master` is a deployment.
+- `overlays/`: Contains kustomize overlays for different environments (e.g., `x86`, `armhf`). Image tags are pinned here. `x86-intel-gpu` layers on `x86`, adds Intel's GPU device plugin, and gives Jellyfin the GPU.
+- `argocd/`: Contains the Argo CD install and the `Application` resources. Argo CD deploys `overlays/x86-intel-gpu` and `argocd` from `master`, so a merge to `master` is a deployment. CI's integration test still deploys `overlays/x86`, because the runner has no GPU.
 
 ### Making Changes
 
@@ -21,5 +21,6 @@ This project uses `kustomize` to manage Kubernetes manifests. Nothing rendered i
 
     ```bash
     kubectl kustomize overlays/x86
+    kubectl kustomize overlays/x86-intel-gpu
     kubectl kustomize overlays/armhf
     ```
