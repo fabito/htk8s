@@ -15,6 +15,7 @@ It includes the following applications:
 * [Readarr](https://readarr.com/) for ebooks
 * ~~[Emby](https://emby.media/)~~
 * [Jellyfin](https://jellyfin.org/)
+* [Seerr](https://docs.seerr.dev/) for media requests
 
 Applications state (settings / db) and media files are stored in a shared volume of type `hostPath`. It does not use PVC and currently only works if the whole `htpc` namespace is deployed in the same node.
 
@@ -101,10 +102,23 @@ You should also be able to reach each component's UI using the links below. Don'
 |readarr|http://localhost/readarr
 |transmission|http://localhost/transmission
 |jellyfin|http://localhost/
+|seerr|http://localhost:5055
 
 Check the [ingress-route.yaml](base/ingress-route.yaml) for more details.
 
-Each module except for Jellyfin is configured to respond on a custom basepath (check the init containers logic for more details).
+Each module except for Jellyfin and Seerr is configured to respond on a custom basepath (check the init containers logic for more details).
+
+### Seerr
+
+Seerr has its own port because it does not support a base path. On the first visit, the setup wizard asks for your servers. Use these in-cluster values:
+
+|Server|Host|Port|URL base
+|---|---|---|---
+|Jellyfin|`jellyfin`|8096|none
+|Radarr|`radarr`|7878|`/radarr`
+|Sonarr|`sonarr`|8989|`/sonarr`
+
+Until you finish the wizard, anyone who can reach port 5055 can claim the admin account. Finish it right after you deploy.
 
 ### Transmission configuration
 
@@ -116,7 +130,7 @@ If the machine gets its address from DHCP or has more than one network interface
 
 ## How it works (WIP)
 
-It uses [LinuxServers](https://www.linuxserver.io/our-images/) images.
+It uses [LinuxServers](https://www.linuxserver.io/our-images/) images. Seerr uses its official image because LinuxServer doesn't publish one.
 
 It uses a `hostPath` volume to store configuration and media files. It defaults to the `/opt/htpc` directory
 
@@ -132,6 +146,7 @@ It uses a `hostPath` volume to store configuration and media files. It defaults 
 │   ├── books
 │   └── tv
 ├── radarr
+├── seerr
 ├── sonarr
 └── transmission
 ```

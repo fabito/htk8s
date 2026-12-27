@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: seerr
+spec:
+  # Seerr has no base path setting, so it can't have a path in ingress-route.yaml.
+  # k3s ServiceLB exposes port 5055 on the node instead.
+  type: LoadBalancer
+  ports:
+  - port: 5055
+    protocol: TCP
+    targetPort: 5055
+    name: webui
+  selector:
+    run: seerr

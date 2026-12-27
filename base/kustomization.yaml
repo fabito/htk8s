@@ -18,6 +18,7 @@ resources:
 - jellyfin
 - kavita
 - lidarr
+- seerr
 - whisper-cpp
 
 patchesStrategicMerge:
