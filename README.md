@@ -48,6 +48,8 @@ On a new cluster, run this command twice. The first run ends with `no matches fo
 
 This will install [Argo CD](https://github.com/argoproj/argo-cd) along with the [htpc application](argocd/application.yaml). Then it will monitor this repo for changes and apply them to the cluster accordingly (more specifically the `overlays/x86-intel-gpu` overlay). That overlay needs an Intel GPU. Without one, the Jellyfin pod stays `Pending`, so point the `htpc` Application at `overlays/x86` instead.
 
+To make Jellyfin use the GPU, see [Transcode with an Intel GPU in Jellyfin](docs/jellyfin-gpu.md).
+
 You can access the ArgoCD UI at: https://localhost/argocd.
 
 ### Verifying the installation
