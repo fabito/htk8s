@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    run: tailscale
+  name: tailscale
+spec:
+  replicas: 1
+  strategy:
+    # Two pods must never share one Tailscale identity.
+    type: Recreate
+  selector:
+    matchLabels:
+      run: tailscale
+  template:
+    metadata:
+      labels:
+        run: tailscale
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: tailscale
+        image: tailscale/tailscale
+        env:
+        - name: TS_HOSTNAME
+          value: jellyfin
+        - name: TS_USERSPACE
+          value: "true"
+        - name: TS_AUTH_ONCE
+          value: "true"
+        # An empty TS_KUBE_SECRET keeps the state on disk, so the pod needs no Kubernetes API access.
+        - name: TS_KUBE_SECRET
+          value: ""
+        - name: TS_STATE_DIR
+          value: /var/lib/tailscale
+        - name: TS_SERVE_CONFIG
+          value: /config/serve.json
+        - name: TS_AUTHKEY
+          valueFrom:
+            secretKeyRef:
+              name: tailscale-auth
+              key: TS_AUTHKEY
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 20m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+        volumeMounts:
+        - mountPath: /var/lib/tailscale
+          name: htpc-home
+          subPath: tailscale
+        - mountPath: /config
+          name: serve
+      volumes:
+      - name: htpc-home
+        hostPath:
+          path: /opt/htpc
+          type: DirectoryOrCreate
+      - name: serve
+        configMap:
+          name: tailscale-serve
