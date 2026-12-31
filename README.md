@@ -50,6 +50,8 @@ This will install [Argo CD](https://github.com/argoproj/argo-cd) along with the 
 
 To make Jellyfin use the GPU, see [Transcode with an Intel GPU in Jellyfin](docs/jellyfin-gpu.md).
 
+The same overlay adds private remote access to Jellyfin (films, TV, music, and books) without exposing anything to the internet. It needs a Tailscale key that you create first. See [Reach Jellyfin away from home with Tailscale](docs/tailscale.md).
+
 You can access the ArgoCD UI at: https://localhost/argocd.
 
 ### Verifying the installation

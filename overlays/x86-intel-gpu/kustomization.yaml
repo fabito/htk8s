@@ -5,7 +5,12 @@ namespace: htpc
 
 bases:
 - ../x86
+- ../../base/tailscale
 - github.com/intel/intel-device-plugins-for-kubernetes/deployments/gpu_plugin?ref=v0.37.3
 
 patchesStrategicMerge:
 - jellyfin_gpu_patch.yaml
+
+images:
+- name: tailscale/tailscale
+  newTag: v1.104.7

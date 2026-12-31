@@ -1,11 +1,11 @@
 #!/bin/bash
 #
-# This script automates the upgrade of the installed apps in overlays/x86/kustomization.yaml
+# This script automates the upgrade of the installed apps in overlays/x86 and overlays/x86-intel-gpu
 #
 
 set -euo pipefail
 
-KUSTOMIZATION_FILE="overlays/x86/kustomization.yaml"
+KUSTOMIZATION_FILES=("overlays/x86/kustomization.yaml" "overlays/x86-intel-gpu/kustomization.yaml")
 # Images kept at their pinned tag and never upgraded automatically.
 SKIPPED_IMAGES=("emby/embyserver")
 UPDATED_APPS_COUNT=0
@@ -89,37 +89,39 @@ get_latest_tag() {
     fi
 }
 
-# Make a temporary copy to work on
-TMP_KUSTOMIZATION_FILE=$(mktemp)
-cp "$KUSTOMIZATION_FILE" "$TMP_KUSTOMIZATION_FILE"
+for KUSTOMIZATION_FILE in "${KUSTOMIZATION_FILES[@]}"; do
+    # Make a temporary copy to work on
+    TMP_KUSTOMIZATION_FILE=$(mktemp)
+    cp "$KUSTOMIZATION_FILE" "$TMP_KUSTOMIZATION_FILE"
 
-image_count=$(yq e '.images | length' "$TMP_KUSTOMIZATION_FILE")
+    image_count=$(yq e '.images | length' "$TMP_KUSTOMIZATION_FILE")
 
-for i in $(seq 0 $((image_count - 1))); do
-    name=$(yq e ".images[$i].name" "$TMP_KUSTOMIZATION_FILE")
-    current_tag=$(yq e ".images[$i].newTag" "$TMP_KUSTOMIZATION_FILE")
+    for i in $(seq 0 $((image_count - 1))); do
+        name=$(yq e ".images[$i].name" "$TMP_KUSTOMIZATION_FILE")
+        current_tag=$(yq e ".images[$i].newTag" "$TMP_KUSTOMIZATION_FILE")
 
-    if [[ " ${SKIPPED_IMAGES[*]} " == *" $name "* ]]; then
-        echo "Skipping $name (pinned at $current_tag)" >&2
-        continue
-    fi
+        if [[ " ${SKIPPED_IMAGES[*]} " == *" $name "* ]]; then
+            echo "Skipping $name (pinned at $current_tag)" >&2
+            continue
+        fi
 
-    echo "Processing image: $name with current tag: $current_tag" >&2
-    latest_tag=$(get_latest_tag "$name" "$current_tag")
+        echo "Processing image: $name with current tag: $current_tag" >&2
+        latest_tag=$(get_latest_tag "$name" "$current_tag")
 
-    if [[ -n "$latest_tag" && "$latest_tag" != "$current_tag" ]]; then
-        echo "Updating $name from $current_tag to $latest_tag" >&2
-        yq -i ".images[$i].newTag = \"$latest_tag\"" "$TMP_KUSTOMIZATION_FILE"
-        UPDATED_APPS_COUNT=$((UPDATED_APPS_COUNT + 1))
-        COMMIT_MESSAGE_BODY="${COMMIT_MESSAGE_BODY}* ${name} from ${current_tag} to ${latest_tag}\n"
-    else
-        echo "No update found for $name. Current tag is the latest stable." >&2
-    fi
+        if [[ -n "$latest_tag" && "$latest_tag" != "$current_tag" ]]; then
+            echo "Updating $name from $current_tag to $latest_tag" >&2
+            yq -i ".images[$i].newTag = \"$latest_tag\"" "$TMP_KUSTOMIZATION_FILE"
+            UPDATED_APPS_COUNT=$((UPDATED_APPS_COUNT + 1))
+            COMMIT_MESSAGE_BODY="${COMMIT_MESSAGE_BODY}* ${name} from ${current_tag} to ${latest_tag}\n"
+        else
+            echo "No update found for $name. Current tag is the latest stable." >&2
+        fi
+    done
+
+    # Replace the original file with the updated one
+    mv "$TMP_KUSTOMIZATION_FILE" "$KUSTOMIZATION_FILE"
+    echo "$KUSTOMIZATION_FILE updated." >&2
 done
-
-# Replace the original file with the updated one
-mv "$TMP_KUSTOMIZATION_FILE" "$KUSTOMIZATION_FILE"
-echo "Kustomization file updated." >&2
 
 if [ "$UPDATED_APPS_COUNT" -gt 0 ]; then
     echo "apps_updated=true" >> "$GITHUB_OUTPUT"
