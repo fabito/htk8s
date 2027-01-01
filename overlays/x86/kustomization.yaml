@@ -4,25 +4,25 @@ bases:
   - ../../base
 images:
   - name: linuxserver/sonarr
-    newTag: 4.0.20.3014-ls9
+    newTag: 4.0.20.3014-ls11
   - name: linuxserver/radarr
-    newTag: 7.0.3.10918-ls331
+    newTag: 7.1.2.11103-ls333
   - name: linuxserver/bazarr
-    newTag: v1.6.3-ls377
+    newTag: v1.6.3-ls379
   - name: linuxserver/transmission
-    newTag: 4.1.5-r0-ls376
+    newTag: 4.1.5-r0-ls378
   - name: emby/embyserver
     newTag: 4.11.0.21-amd64
   - name: linuxserver/prowlarr
-    newTag: 3.1.0.5799-ls173
+    newTag: 3.2.1.5871-ls175
   - name: lscr.io/linuxserver/readarr
     newTag: nightly-0.4.16.2788-ls395
   - name: lscr.io/linuxserver/jellyfin
-    newTag: 12.4ubu2604-ls64
+    newTag: 12.4ubu2604-ls66
   - name: lscr.io/linuxserver/kavita
-    newTag: v0.9.1.4-ls136
+    newTag: v0.9.2-ls138
   - name: lscr.io/linuxserver/lidarr
-    newTag: 3.1.6.5079-ls53
+    newTag: 3.1.6.5079-ls55
   - name: ghcr.io/ggml-org/whisper.cpp
     newTag: main-e6234cd435eb1299ac405916f4083a62ac044b81
   - name: curlimages/curl
